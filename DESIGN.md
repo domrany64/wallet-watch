@@ -163,6 +163,7 @@ Dedup key: `date|amount|description|txnType|cardId`. Same transaction on differe
 ### Transfer Detection Patterns
 
 Auto-skipped as inter-account transfers (not spending):
+- Chase checking CSVs are detected by their `Details`, `Posting Date`, and `Check or Slip #` headers. Rows marked `ACCT_XFER` and Chase card payments marked `LOAN_PMT` are skipped; other positive amounts are income.
 - Credit card payments: `citi card`, `chase credit`, `barclaycard`, `amex epayment`, `credit crd`, `nordstrom payment`
 - Inter-bank transfers: `real time payment`, `rtp rec`, `rtp-`, `funds tran`, `internet trf`, `onpoint ccu`, `upgrade crb`, `upgrade.*transfer`, `^transfer$`, `^transfer to`, `^transfer from`, `external transfer`
 - Payment descriptions: `payment thank`, `online payment`, `autopay`, `bill pay`, `pymt`
@@ -255,8 +256,8 @@ When a user edits a transaction's category in the app, a prompt offers to save t
   - APY field accepts any decimal precision
 - Investment holdings table (ticker, shares, avg cost, current price, total value, gain/loss)
   - Avg cost and current price shown at full precision (not rounded)
-  - **Refresh Prices** tries Yahoo query1 through AllOrigins JSON, then query2 through AllOrigins raw. Each request has an 8-second timeout; failed routes are logged. Corsproxy.io was removed because unauthenticated requests return HTTP 401.
-  - Optional independent fallback: Finnhub `/api/v1/quote` using `settings.stockApiKey` and its documented `token` query parameter. Configure through the refresh log's **Configure Finnhub Fallback** button; the key is saved under the authenticated user's settings, never committed to source.
+  - **Refresh Prices** tries Finnhub `/api/v1/quote` first when `settings.stockApiKey` is configured, then Yahoo query1 through AllOrigins JSON and query2 through AllOrigins raw if needed. Each request has an 8-second timeout; failed routes are logged. Corsproxy.io was removed because unauthenticated requests return HTTP 401.
+  - Configure Finnhub through the refresh log's **Configure Finnhub** button; its key is saved under the authenticated user's settings and sent using Finnhub's documented `token` query parameter, never committed to source.
   - Only finite positive numeric quotes are saved, without rounding. Failed/unsupported quotes leave the previous value and timestamp unchanged. Logs identify the successful provider. Finnhub coverage, delays, and limits depend on the user's plan; client-side API keys remain visible to that user's browser.
 
 - Totals: total saved, total invested, combined

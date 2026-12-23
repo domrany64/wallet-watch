@@ -1958,7 +1958,7 @@ window._refreshPrices = async () => {
                 <div style="color:var(--text-muted)">Starting fetch for: ${tickers.join(', ')}</div>
             </div>
             <div class="form-actions" style="margin-top:1rem">
-                <button class="btn btn-secondary" onclick="window._setQuoteApiKey()">Configure Finnhub Fallback</button>
+                <button class="btn btn-secondary" onclick="window._setQuoteApiKey()">Configure Finnhub</button>
                 <button class="btn btn-secondary" onclick="window._hideModal()">Close</button>
             </div>
         </div>
@@ -1983,24 +1983,8 @@ window._refreshPrices = async () => {
 
             let price = null;
             let source = 'Yahoo Finance';
-            for (const [index, proxy] of proxies.entries()) {
-                try {
-                    const res = await fetch(proxy, { signal: AbortSignal.timeout(8000) });
-                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                    const json = await res.json();
-                    const raw = json.contents || json;
-                    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
-                    const p = parsed?.chart?.result?.[0]?.meta?.regularMarketPrice;
-                    if (typeof p !== 'number' || !Number.isFinite(p) || p <= 0) throw new Error('No valid quote');
-                    price = p;
-                    break;
-                } catch (err) {
-                    addLog(`Yahoo route ${index + 1}: ${err.name === 'TimeoutError' ? 'timed out' : err.message}`, 'var(--warning)');
-                }
-            }
-
             const apiKey = data.settings?.stockApiKey;
-            if (price === null && apiKey) {
+            if (apiKey) {
                 try {
                     const res = await fetch(`https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(ticker.trim().toUpperCase())}&token=${encodeURIComponent(apiKey)}`, {
                         signal: AbortSignal.timeout(8000)
@@ -2015,8 +1999,26 @@ window._refreshPrices = async () => {
                 }
             }
 
+            if (price === null) {
+                for (const [index, proxy] of proxies.entries()) {
+                    try {
+                        const res = await fetch(proxy, { signal: AbortSignal.timeout(8000) });
+                        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                        const json = await res.json();
+                        const raw = json.contents || json;
+                        const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+                        const p = parsed?.chart?.result?.[0]?.meta?.regularMarketPrice;
+                        if (typeof p !== 'number' || !Number.isFinite(p) || p <= 0) throw new Error('No valid quote');
+                        price = p;
+                        break;
+                    } catch (err) {
+                        addLog(`Yahoo route ${index + 1}: ${err.name === 'TimeoutError' ? 'timed out' : err.message}`, 'var(--warning)');
+                    }
+                }
+            }
+
             if (!price) {
-                addLog(`✗ ${ticker}: quote unavailable; saved price unchanged.${apiKey ? '' : ' Configure Finnhub fallback to bypass Yahoo failures.'}`, 'var(--warning)');
+                addLog(`✗ ${ticker}: quote unavailable; saved price unchanged.${apiKey ? '' : ' Configure Finnhub to bypass Yahoo failures.'}`, 'var(--warning)');
                 continue;
             }
 
@@ -2042,7 +2044,7 @@ window._refreshPrices = async () => {
 };
 
 window._setQuoteApiKey = () => {
-    showModal('Finnhub Fallback', `
+    showModal('Configure Finnhub', `
         <form id="quoteApiForm" class="modal-form">
             <div class="form-group">
                 <label for="quoteApiKey">Finnhub API Key</label>
@@ -2061,7 +2063,7 @@ window._setQuoteApiKey = () => {
         try {
             await update(dbRef('settings'), { stockApiKey });
             hideModal();
-            showToast('Finnhub fallback saved. Refresh prices again.');
+            showToast('Finnhub key saved. Refresh prices again.');
         } catch (_) {
             showToast('Could not save Finnhub key');
         }
